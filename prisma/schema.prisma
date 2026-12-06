@@ -45,6 +45,10 @@ enum CoinReason {
   APP
   BOUNTY
   BUDDY
+  WAR_CHEST
+  WAR_PASS
+  WAR_CHRONICLE
+  WAR_ENLIST
 }
 
 enum OrderKind {
@@ -133,6 +137,12 @@ model User {
   likes            Like[]
   comments         Comment[]
   ratings          Rating[]
+  warMembers       WarMember[]
+  warVotes         WarVote[]
+  warDonations     WarDonation[]
+  warEnlists       WarEnlist[]
+  warPasses        WarPass[]
+  warUnlocks       WarUnlock[]
   checkIns         CheckIn[]
   pollVotes        PollVote[]
   applications     CreatorApplication[]
@@ -1630,4 +1640,211 @@ model SongUse {
 
   @@unique([songId, episodeId])
   @@index([episodeId])
+}
+
+
+// ---------------------------------------------------------------- WAR: the series two armies write (docs/war.md)
+
+/// One season of the faction war series. Outcomes come from the rules engine (src/lib/war-rules.ts), never from money.
+model WarSeason {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  titleRu       String
+  titleEn       String
+  taglineRu     String   @default("")
+  taglineEn     String   @default("")
+  /// World bible for the LLM showrunner (setting, characters, tone).
+  bible         String   @default("")
+  /// Provinces held by faction A (the rest belong to B). The war ends at 0 or WAR_PROVINCES.
+  frontA        Int      @default(4)
+  maxTurns      Int      @default(12)
+  /// ACTIVE | ENDED
+  status        String   @default("ACTIVE")
+  winnerKey     String?
+  createdAt     DateTime @default(now())
+
+  factions WarFaction[]
+  turns    WarTurn[]
+  episodes WarEpisode[]
+  members  WarMember[]
+  passes   WarPass[]
+  enlists  WarEnlist[]
+}
+
+model WarFaction {
+  id        String  @id @default(cuid())
+  seasonId  String
+  /// "A" (blue) or "B" (red).
+  key       String
+  nameRu    String
+  nameEn    String
+  mottoRu   String  @default("")
+  mottoEn   String  @default("")
+  /// Leader / POV character for the LLM.
+  leader    String  @default("")
+  hue       Int     @default(220)
+  army      Int     @default(60)
+  supplies  Int     @default(60)
+  morale    Int     @default(60)
+  intel     Int     @default(20)
+  /// War chest: coins donated by viewers. Pays for spectacle (perks), never for strength.
+  chest     Int     @default(0)
+
+  season    WarSeason     @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  members   WarMember[]
+  options   WarOption[]
+  votes     WarVote[]
+  donations WarDonation[]
+  episodes  WarEpisode[]
+  enlists   WarEnlist[]
+
+  @@unique([seasonId, key])
+}
+
+/// A viewer's side for the whole season (locked once chosen).
+model WarMember {
+  userId    String
+  seasonId  String
+  factionId String
+  renown    Int      @default(0)
+  joinedAt  DateTime @default(now())
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  season    WarSeason  @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  faction   WarFaction @relation(fields: [factionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, seasonId])
+  @@index([factionId, renown])
+}
+
+/// One week of the war: both factions vote in parallel, then the engine resolves the clash.
+model WarTurn {
+  id         String    @id @default(cuid())
+  seasonId   String
+  number     Int
+  /// OPEN (voting) | RESOLVED
+  status     String    @default("OPEN")
+  closesAt   DateTime
+  /// Published after resolution so anyone can re-run the dice (provably fair).
+  seed       Int?
+  /// JSON battle report produced by the rules engine.
+  report     String?
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  season   WarSeason   @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  options  WarOption[]
+  votes    WarVote[]
+  donations WarDonation[]
+
+  @@unique([seasonId, number])
+}
+
+model WarOption {
+  id        String @id @default(cuid())
+  turnId    String
+  factionId String
+  /// STRATEGY (decides the war) | DRAMA (decides the story)
+  kind      String
+  /// For STRATEGY: ATTACK | DEFEND | RAID | SCOUT | RESUPPLY | DIPLOMACY | INTRIGUE. Empty for DRAMA.
+  action    String @default("")
+  labelRu   String
+  labelEn   String
+  turn      WarTurn    @relation(fields: [turnId], references: [id], onDelete: Cascade)
+  faction   WarFaction @relation(fields: [factionId], references: [id], onDelete: Cascade)
+  votes     WarVote[]
+
+  @@index([turnId, factionId])
+}
+
+model WarVote {
+  userId    String
+  turnId    String
+  kind      String
+  factionId String
+  optionId  String
+  createdAt DateTime @default(now())
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  turn      WarTurn    @relation(fields: [turnId], references: [id], onDelete: Cascade)
+  faction   WarFaction @relation(fields: [factionId], references: [id], onDelete: Cascade)
+  option    WarOption  @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, turnId, kind])
+}
+
+model WarDonation {
+  id        String   @id @default(cuid())
+  userId    String
+  factionId String
+  turnId    String?
+  coins     Int
+  createdAt DateTime @default(now())
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  faction   WarFaction @relation(fields: [factionId], references: [id], onDelete: Cascade)
+  turn      WarTurn?   @relation(fields: [turnId], references: [id], onDelete: SetNull)
+
+  @@index([factionId, createdAt])
+}
+
+/// Episode of the war. view = A | B (faction cut, members only) | CHRONICLE (cinematic cut of both sides).
+model WarEpisode {
+  id          String    @id @default(cuid())
+  seasonId    String
+  factionId   String?
+  view        String
+  /// Turn this episode belongs to (faction cut opens turn N; chronicle shows the clash of turn N).
+  turnNumber  Int
+  titleRu     String    @default("")
+  titleEn     String    @default("")
+  script      String    @default("")
+  videoUrl    String?
+  durationSec Int       @default(0)
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  season  WarSeason   @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  faction WarFaction? @relation(fields: [factionId], references: [id], onDelete: Cascade)
+  unlocks WarUnlock[]
+
+  @@unique([seasonId, view, turnNumber])
+}
+
+/// Season pass: every Chronicle episode the day it comes out.
+model WarPass {
+  userId    String
+  seasonId  String
+  createdAt DateTime @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  season    WarSeason @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+
+  @@id([userId, seasonId])
+}
+
+/// One Chronicle episode bought before it turns free.
+model WarUnlock {
+  userId    String
+  episodeId String
+  createdAt DateTime   @default(now())
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  episode   WarEpisode @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, episodeId])
+}
+
+/// "Enlist": a viewer's name as a soldier of their faction. Moderated; can fall in battle (Hall of Heroes).
+model WarEnlist {
+  id        String   @id @default(cuid())
+  userId    String
+  seasonId  String
+  factionId String
+  name      String
+  /// PENDING | ACTIVE | FALLEN | REJECTED
+  status    String   @default("PENDING")
+  coins     Int      @default(0)
+  fellTurn  Int?
+  createdAt DateTime @default(now())
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  season    WarSeason  @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  faction   WarFaction @relation(fields: [factionId], references: [id], onDelete: Cascade)
+
+  @@index([seasonId, status])
 }

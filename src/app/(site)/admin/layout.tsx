@@ -44,6 +44,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           { href: "/admin/tv", label: t.tv.admin.nav, badge: tvQueue },
           ...(APPS_ENABLED ? [{ href: "/admin/apps", label: t.v3.apps.nav }] : []),
           { href: "/admin/show", label: t.show.adminNav },
+          { href: "/admin/war", label: t.war.admin.title },
           { href: "/admin/promos", label: t.promo.adminNav },
           { href: "/admin/watermark", label: t.wm.nav },
           { href: "/admin/comments", label: t.admin.comments },

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import clsx from "clsx";
-import { BarChart3, Bookmark, CalendarClock, Clapperboard, Crown, Flame, Gem, Gift, KeyRound, Languages, LibraryBig, LogOut, MessageCircleHeart, Music2, Plus, Radio, ShieldCheck, Smile, Sparkles, Upload, User, Users, Wallet, Wrench } from "lucide-react";
+import { BarChart3, Bookmark, CalendarClock, Clapperboard, Crown, Flame, Gem, Gift, KeyRound, Languages, LibraryBig, LogOut, MessageCircleHeart, Music2, Plus, Radio, ShieldCheck, Smile, Sparkles, Swords, Upload, User, Users, Wallet, Wrench } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/modal";
 import { btn } from "@/components/ui/button";
@@ -102,6 +102,7 @@ export function UserMenu({ user, hot = 0 }: Props) {
           <Section title={m.catalog}>
             <L onClick={close} href="/library" icon={<LibraryBig size={18} />}>{m.catalogLink}</L>
             <L onClick={close} href="/me#list" icon={<Bookmark size={18} />}>{n.shelf}</L>
+            <L onClick={close} href="/war" icon={<Swords size={18} className="text-accent" />}>{t.war.nav}</L>
             <L onClick={close} href="/songs" icon={<Music2 size={18} className="text-accent" />}>{t.songs.nav}</L>
             <L onClick={close} href="/songs/library" icon={<Music2 size={18} />}>{t.songs.library}</L>
             <L onClick={close} href="/music" icon={<Music2 size={18} />}>{t.music.myTracks}</L>
