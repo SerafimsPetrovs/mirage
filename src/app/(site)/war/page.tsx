@@ -100,7 +100,7 @@ export default async function WarPage() {
 
       <div className="mx-auto mt-14 max-w-5xl space-y-14 px-4 md:px-10">
         {/* How it works */}
-        <section>
+        <section id="how" className="scroll-mt-24">
           <h2 className="font-display text-2xl font-bold">{w.howTitle}</h2>
           <ol className="mt-5 grid gap-3 md:grid-cols-4">
             {w.how.map((s, i) => (

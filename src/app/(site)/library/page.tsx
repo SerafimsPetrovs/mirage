@@ -4,6 +4,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { getHomeData } from "@/lib/catalog";
 import { getI18n } from "@/i18n/server";
 import { Hero } from "@/components/media/hero";
+import { getWarBanner } from "@/lib/war";
+import { WarBanner } from "@/components/war/war-banner";
 import { Row, RowItem } from "@/components/media/row";
 import { ContinueCard, PosterCard, Top10Card, WideCard } from "@/components/media/cards";
 import { MoodPicker } from "@/components/media/mood-picker";
@@ -18,7 +20,7 @@ import { fmt } from "@/i18n/shared";
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ family?: string }> }) {
   const [{ t, locale }, user, sp] = await Promise.all([getI18n(), getCurrentUser(), searchParams]);
   const kids = !!user?.kidsMode;
-  const data = await getHomeData(locale, user?.id ?? null);
+  const [data, war] = await Promise.all([getHomeData(locale, user?.id ?? null), kids ? null : getWarBanner(user?.id ?? null).catch(() => null)]);
   const [checkIn, recs] = await Promise.all([
     user && !kids ? getCheckInState(user.id) : null,
     user ? getRecommendations(user.id, locale) : null,
@@ -48,7 +50,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </div>
         </section>
       )}
-      {!kids && data.featured.length > 0 && <Hero items={data.featured} />}
+      {war ? <WarBanner b={war} t={t} locale={locale} /> : !kids && data.featured.length > 0 && <Hero items={data.featured} />}
 
       <div className={kids ? "relative z-10 mt-10 space-y-10 md:space-y-14" : "relative z-10 -mt-6 space-y-10 md:-mt-16 md:space-y-14"}>
         {kids && nothing && (

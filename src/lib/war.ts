@@ -1,6 +1,9 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
+import fs from "node:fs";
+import path from "node:path";
 import { prisma } from "./db";
+import { STORAGE_DIR } from "./files";
 import { spendCoins } from "./coins";
 import { complete } from "./llm";
 import { cameoNameProblem, normalizeCameoName, parseScriptJson, scriptToText } from "./show-rules";
@@ -502,5 +505,31 @@ export async function getHq(userId: string, seasonId: string) {
     enlisted,
     heroes,
     myEnlists,
+  };
+}
+
+/** Data for the Netflix-style banner on the home page and the catalog (null when there is no season). */
+export async function getWarBanner(userId: string | null) {
+  const season = await getSeason();
+  if (!season) return null;
+  const [counts, turn, member] = await Promise.all([
+    prisma.warMember.groupBy({ by: ["factionId"], where: { seasonId: season.id }, _count: { _all: true } }),
+    prisma.warTurn.findFirst({ where: { seasonId: season.id, status: { in: ["OPEN", "PENDING", "RESOLVED"] } }, orderBy: { number: "desc" } }),
+    userId ? prisma.warMember.findUnique({ where: { userId_seasonId: { userId, seasonId: season.id } } }) : null,
+  ]);
+  const lastEp = member
+    ? await prisma.warEpisode.findFirst({ where: { seasonId: season.id, factionId: member.factionId, publishedAt: { not: null } }, orderBy: { turnNumber: "desc" }, select: { id: true, turnNumber: true } })
+    : null;
+  const n = new Map(counts.map((c) => [c.factionId, c._count._all]));
+  const msLeft = turn?.status === "OPEN" ? Math.max(0, turn.closesAt.getTime() - Date.now()) : null;
+  const trailer = fs.existsSync(path.join(STORAGE_DIR, "videos", "war", "trailer.mp4"));
+  return {
+    season: { id: season.id, slug: season.slug, titleEn: season.titleEn, titleRu: season.titleRu, taglineEn: season.taglineEn, taglineRu: season.taglineRu, frontA: season.frontA, status: season.status },
+    factions: season.factions.map((f) => ({ id: f.id, key: f.key, nameEn: f.nameEn, nameRu: f.nameRu, hue: f.hue, members: n.get(f.id) ?? 0 })),
+    week: turn?.number ?? 1,
+    voteLeft: msLeft === null ? null : { days: Math.floor(msLeft / 86400_000), hours: Math.floor((msLeft % 86400_000) / 3600_000) },
+    memberFactionId: member?.factionId ?? null,
+    lastEpisode: lastEp,
+    trailer,
   };
 }
