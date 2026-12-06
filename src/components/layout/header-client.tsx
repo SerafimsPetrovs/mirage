@@ -56,6 +56,8 @@ export function SectionSwitch({ labels }: { labels: { live: string; catalog: str
           <Icon size={16} className={clsx(active && href === "/" && "text-accent")} />
           {label}
           {href === "/" && <span className={clsx("h-1.5 w-1.5 rounded-full bg-accent", !active && "animate-pulse")} />}
+          {/* The war series is new: a quiet gold marker, not the red "live" pulse. */}
+          {href === "/war" && !active && <span className="h-1.5 w-1.5 rounded-full bg-coin" aria-hidden />}
         </Link>
       ))}
     </nav>

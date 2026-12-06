@@ -11,8 +11,6 @@ import { TvScreen } from "@/components/tv/tv-screen";
 import { stripTitle } from "@/lib/tv-types";
 import { Row, RowItem } from "@/components/media/row";
 import { PosterCard } from "@/components/media/cards";
-import { getWarBanner } from "@/lib/war";
-import { WarBanner } from "@/components/war/war-banner";
 
 export const dynamic = "force-dynamic";
 
@@ -32,12 +30,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   // ?ch= comes from old /tv/<slug> links (the separate theatre page is gone), otherwise the last watched channel
   const last = jar.get("mirage_tv_ch")?.value;
   const ch = channels.find((c) => c.slug === sp.ch) ?? channels.find((c) => c.slug === last) ?? channels[0];
-  const [now, all, data, war] = await Promise.all([
+  const [now, all, data] = await Promise.all([
     ch ? onAir(ch, locale, user?.id ?? null).catch(() => null) : null,
     nowOnAll(channels, locale).catch(() => []),
     getHomeData(locale, user?.id ?? null),
-    // The flagship war series opens the home page (never in family mode: it's a war drama).
-    kids ? null : getWarBanner(user?.id ?? null).catch(() => null),
   ]);
   const picks = [...data.top, ...data.shorts].filter((s, i, a) => a.findIndex((x) => x.id === s.id) === i).slice(0, 14);
 
@@ -63,9 +59,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   );
 
   return (
-    <>
-    {war && <WarBanner b={war} t={t} locale={locale} compact />}
-    <div className={war ? "relative z-10" : "pt-[var(--header-h)]"}>
+    <div className="pt-[var(--header-h)]">
       {now ? (
         <TvScreen
           embedded
@@ -79,6 +73,5 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <div className="flex h-[60dvh] items-center justify-center text-muted">{t.tv.noSignalText}</div>
       )}
     </div>
-    </>
   );
 }

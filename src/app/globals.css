@@ -532,9 +532,3 @@ input, textarea, select {
   .song-eq i { animation: none; height: 60%; }
 }
 
-/* War banner: falling snow (north) and rising-looking embers (south) */
-@keyframes war-fall {
-  0% { transform: translate3d(0, 0, 0); opacity: 0; }
-  10% { opacity: 1; }
-  100% { transform: translate3d(-40px, 105vh, 0); opacity: 0; }
-}

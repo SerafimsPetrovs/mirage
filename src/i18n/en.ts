@@ -1747,15 +1747,6 @@ export const en: Dict = {
     hint: "The site's texts turn into memes and absurdity. Everything still works; your brain might not. Buddies lose it too.",
   },
   war: {
-    banner: {
-      badge: "Original series",
-      season: "Season 1 · Week {n}",
-      tagline: "Two armies write one war. Pick a side: you'll only ever see the war through its eyes.",
-      enlisted: "{n} viewers already at war",
-      closesIn: "vote closes in {d} d {h} h",
-      watchWeek: "Watch week {n}",
-      vote: "War council",
-    },
     nav: "War",
     metaTitle: "Ash & Crown — the war you write",
     kicker: "Weekly war series · Season 1",
